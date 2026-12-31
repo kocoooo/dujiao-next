@@ -281,3 +281,57 @@ gateways and the like) outside it.
 ## Online Documentation
 
 - https://dujiao-next.com
+
+## Fork 开发、CI/CD 与后续部署说明
+
+本仓库本地长期开发目录：`/Users/young/Desktop/dujiao-next`
+
+- `origin`：`https://github.com/kocoooo/dujiao-next.git`（fetch / push）
+- `upstream`：`https://github.com/dujiao-next/dujiao-next.git`（官方上游，仅用于同步更新）
+
+### 1. 本地开发
+
+```bash
+cd /Users/young/Desktop/dujiao-next
+
+# 后端 API 热开发（:8080，需先准备本地 config.yml）
+go run ./cmd/server
+
+# 前台与后台分别启动（另开终端）
+cd frontend/user  && pnpm install && pnpm run dev   # :5173
+cd frontend/admin && pnpm install && pnpm run dev   # :5174
+```
+
+### 2. 提交、同步上游与自动构建发布
+
+- **提交并推送到 fork**：遵循 `AGENTS.md` 中的验证要求与单行提交规范（不添加 AI 署名行），推送到 `origin` 后自动触发 GitHub Actions：
+  ```bash
+  git add <files>
+  git commit -m "feat: 描述本次改动"
+  git push origin main
+  ```
+- **同步官方上游更新**（按需）：
+  ```bash
+  git fetch upstream
+  git merge upstream/main
+  git push origin main
+  ```
+- **CI/CD 流程**（`.github/workflows/ci.yml`）：
+  - **CI**：每次 `push`（`main`、`dev`、`v*` tag）和 `pull_request` 自动运行脚本检查、后端 `gofmt` / `go vet` / `go test` / API 构建、GoReleaser 配置检查、双前端测试与构建及全栈单二进制构建。
+  - **CD（GHCR 镜像发布）**：仅在 `api` 和 `fullstack` CI 全部通过后，针对 `main` 分支推送、`v*` tag 推送或手动触发（`workflow_dispatch`），构建 `linux/amd64` + `linux/arm64` 多架构镜像并推送至：
+    - `ghcr.io/kocoooo/dujiao-next`
+    - 镜像标签：`main`（分支）、`sha-<7位提交SHA>`（每次提交可追溯）、`v*`（版本标签）、`latest`（默认分支 / 版本标签）。
+  - 使用 GitHub 内置 `GITHUB_TOKEN`（`packages: write`）认证，不依赖 Docker Hub 凭据。
+  - `.github/workflows/release.yml` 仅保留 `v*` tag 的 GoReleaser 二进制发布，不再推送原作者 Docker Hub。
+
+### 3. 后续接入服务器部署
+
+确定目标服务器后，可直接拉取 GHCR 镜像部署（若包为私有需先 `docker login ghcr.io`）：
+
+```bash
+# 拉取指定提交或分支镜像（推荐生产固定到 sha-xxx 或 v* 标签）
+docker pull ghcr.io/kocoooo/dujiao-next:main
+
+# 后续配合 docker-compose.yml（挂载 config.yml 与 db/uploads/logs）启动并配置反向代理即可
+docker compose pull && docker compose up -d
+```
