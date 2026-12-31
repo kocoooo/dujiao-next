@@ -318,7 +318,7 @@ cd frontend/admin && pnpm install && pnpm run dev   # :5174
   ```
 - **CI/CD 流程**（`.github/workflows/ci.yml`）：
   - **CI**：每次 `push`（`main`、`dev`、`v*` tag）和 `pull_request` 自动运行脚本检查、后端 `gofmt` / `go vet` / `go test` / API 构建、GoReleaser 配置检查、双前端测试与构建及全栈单二进制构建。
-  - **CD（GHCR 镜像发布）**：仅在 `api` 和 `fullstack` CI 全部通过后，针对 `main` 分支推送、`v*` tag 推送或手动触发（`workflow_dispatch`），构建 `linux/amd64` + `linux/arm64` 多架构镜像并推送至：
+  - **CD（GHCR 镜像发布）**：仅在 `installer`、`api`、`release-config` 和 `fullstack` 全部 CI 检查通过后，针对 `main` 分支推送、`v*` tag 推送或手动触发（`workflow_dispatch`），构建 `linux/amd64` + `linux/arm64` 多架构镜像并推送至：
     - `ghcr.io/kocoooo/dujiao-next`
     - 镜像标签：`main`（分支）、`sha-<7位提交SHA>`（每次提交可追溯）、`v*`（版本标签）、`latest`（默认分支 / 版本标签）。
   - 使用 GitHub 内置 `GITHUB_TOKEN`（`packages: write`）认证，不依赖 Docker Hub 凭据。
